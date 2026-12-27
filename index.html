@@ -1,0 +1,2665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buried Heritage: Reported Treasure Finds (1998 to 2025)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,400&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+  <style>
+    :root {
+      --bg-canvas: #0B111A;
+      --bg-panel: #111926;
+      --bg-elevated: #141F31;
+      --bg-timeline: rgba(255, 255, 255, 0.015);
+      --border-subtle: rgba(148, 163, 184, 0.15);
+      --border-strong: rgba(148, 163, 184, 0.28);
+
+      --ink-title: #F4F6FA;
+      --ink-kicker: #E8C170;
+      --ink-body: #CBD5E1;
+      --ink-muted: #98A6BA;
+
+      --eng-fill: #E3A947;
+      --eng-stroke: #F8CF7B;
+      --eng-text: #F2BE5C;
+
+      --wal-fill: #2DB6B3;
+      --wal-stroke: #7EE2DF;
+      --wal-text: #4FD1CC;
+
+      --ni-fill: #8B8CF8;
+      --ni-stroke: #C2C3FF;
+      --ni-text: #A5A6FF;
+
+      --covid-accent: #5CD6D2;
+      --footer-bg: rgba(22, 33, 51, 0.90);
+      --footer-ink: #DCE4EE;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      background-color: var(--bg-canvas);
+      color: var(--ink-body);
+      font-family: 'Lato', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-canvas);
+    }
+
+    .content-frame {
+      flex: 1 0 auto;
+      width: 100%;
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: clamp(12px, 1.8vw, 20px) clamp(14px, 2.6vw, 38px) 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ================= HEADER ================= */
+    .hero-header {
+      flex: 0 0 auto;
+      text-align: center;
+      max-width: 1040px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: 'Oswald', 'Arial Narrow', Impact, sans-serif;
+      font-weight: 700;
+      font-size: clamp(1.38rem, 2.4vw, 2.08rem);
+      letter-spacing: 0.045em;
+      line-height: 1.08;
+      color: var(--ink-title);
+      text-transform: uppercase;
+    }
+
+    .hero-takeaway {
+      margin: 0;
+      max-width: 940px;
+      font-size: clamp(0.82rem, 1.05vw, 0.92rem);
+      line-height: 1.38;
+      color: var(--ink-body);
+      font-variant-numeric: tabular-nums;
+      min-height: 36px;
+    }
+
+    .era-lead { font-weight: 700; color: var(--ink-kicker); }
+    .c-eng    { color: var(--eng-text); font-weight: 700; }
+    .c-wal    { color: var(--wal-text); font-weight: 700; }
+    .c-ni     { color: var(--ni-text);  font-weight: 700; }
+
+    /* ================= STATUS / ERROR BANNER ================= */
+    .status-banner {
+      display: none;
+      max-width: 680px;
+      margin: 4px auto;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--ink-title);
+      text-align: center;
+      font-size: 0.88rem;
+      line-height: 1.4;
+    }
+
+    .status-banner.visible { display: block; }
+
+    .file-picker-btn {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--eng-fill);
+      color: #0B111A;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .file-picker-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ================= WORKSPACE GRID (SIDE-BY-SIDE DESKTOP, PORTRAIT MOBILE) ================= */
+    .workspace-grid {
+      flex: 1 1 auto;
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    .map-column {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .panel-column {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    /* Zero-scroll single-viewport side-by-side layout on desktop/laptop screens */
+    @media (min-width: 900px) and (min-height: 600px) {
+      html, body {
+        height: 100%;
+        overflow: hidden;
+      }
+      .app-shell {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+      }
+      .content-frame {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow: hidden;
+        padding: 10px clamp(18px, 2.8vw, 42px) 4px;
+        gap: 8px;
+      }
+      .workspace-grid {
+        flex: 1 1 0;
+        min-height: 0;
+        grid-template-columns: minmax(410px, 1.04fr) minmax(390px, 1fr);
+        gap: clamp(16px, 2.2vw, 28px);
+        align-items: stretch;
+      }
+      .map-stage {
+        flex: 1 1 0;
+        height: auto !important;
+        min-height: 0;
+      }
+      .panel-column {
+        gap: clamp(8px, 1.3vh, 14px);
+        padding: 2px 0;
+      }
+      .timeline-section {
+        flex: 1 1 0;
+        min-height: 180px;
+        display: flex;
+        flex-direction: column;
+      }
+      .timeline-viz-wrap {
+        flex: 1 1 0;
+        min-height: 140px;
+      }
+      #timelineSvg {
+        height: 100% !important;
+      }
+    }
+
+    /* ================= BRITISH ISLES MAP STAGE ================= */
+    .map-stage {
+      position: relative;
+      width: 100%;
+      height: clamp(390px, 56vh, 520px);
+      overflow: hidden;
+      background-color: #0B111A;
+      isolation: isolate;
+    }
+
+    /* Primary Basemap: Custom-Styled OpenFreeMap Vector Tiles (Crisp #2B3E59 Land, #0B111A Sea, Zero Maritime Lines!) */
+    .map-libre-pane {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 220ms ease;
+    }
+
+    .map-libre-pane.ready {
+      opacity: 1;
+    }
+
+    .map-libre-pane .maplibregl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    .map-libre-pane .maplibregl-control-container {
+      display: none !important;
+    }
+
+    /* Tier 2 Keyless Fallback: Esri World Dark Gray Canvas (zero maritime boundary clutter) */
+    .map-tile-pane {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 1;
+      mix-blend-mode: lighten;
+      filter: sepia(0.24) hue-rotate(185deg) saturate(1.75) brightness(1.22) contrast(1.12);
+    }
+
+    .tile-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .tile-layer-ref {
+      opacity: 0.65;
+    }
+
+    .map-tile {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+      will-change: transform, opacity;
+      transition: opacity 150ms ease;
+    }
+
+    .map-tile.tile-osm-dark {
+      filter: invert(1) hue-rotate(180deg) brightness(0.86) contrast(0.96) saturate(0.32);
+    }
+
+    /* Subtle edge feather so the map stage melts seamlessly into #0B111A */
+    .map-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+      background:
+        linear-gradient(to bottom, #0B111A 0%, rgba(11, 17, 26, 0) 5%),
+        linear-gradient(to top,    #0B111A 0%, rgba(11, 17, 26, 0) 7%),
+        linear-gradient(to right,  #0B111A 0%, rgba(11, 17, 26, 0) 5%),
+        linear-gradient(to left,   #0B111A 0%, rgba(11, 17, 26, 0) 5%);
+    }
+
+    #mapCanvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      z-index: 4;
+      cursor: default;
+      touch-action: pan-y;
+    }
+
+    /* Subtle floating map overlays */
+    .live-badge {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(11, 17, 26, 0.86);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.75rem;
+      color: var(--ink-body);
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .live-badge strong {
+      color: var(--eng-text);
+    }
+
+    .size-legend {
+      position: absolute;
+      left: 6px;
+      bottom: 8px;
+      padding: 7px 10px 6px;
+      border-radius: 8px;
+      background: rgba(11, 17, 26, 0.86);
+      border: 1px solid var(--border-subtle);
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .size-legend-title {
+      font-size: 0.70rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink-title);
+      margin: 0 0 4px;
+    }
+
+    #sizeLegendSvg {
+      display: block;
+      overflow: visible;
+    }
+
+    .carto-meta {
+      position: absolute;
+      right: 6px;
+      bottom: 8px;
+      z-index: 6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      pointer-events: none;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(11, 17, 26, 0.76);
+      backdrop-filter: blur(4px);
+    }
+
+    .compass-svg {
+      display: block;
+      width: 42px;
+      height: 42px;
+      opacity: 0.90;
+    }
+
+    .scale-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.70rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-body);
+      min-width: 68px;
+    }
+
+    .scale-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .scale-line {
+      height: 2px;
+      background: var(--ink-body);
+      position: relative;
+    }
+
+    .scale-line::before, .scale-line::after {
+      content: "";
+      position: absolute;
+      top: -3px;
+      width: 1px;
+      height: 7px;
+      background: var(--ink-body);
+    }
+
+    .scale-line::before { left: 0; }
+    .scale-line::after  { right: 0; }
+
+    .map-attribution {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 4px;
+      z-index: 5;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(11, 17, 26, 0.76);
+      font-size: 0.66rem;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      pointer-events: auto;
+    }
+
+    .map-attribution a {
+      color: var(--ink-body);
+      text-decoration: none;
+    }
+
+    .map-attribution a:hover { text-decoration: underline; }
+
+    .tile-offline-note {
+      display: none;
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 6;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(18, 27, 43, 0.90);
+      border: 1px solid var(--border-strong);
+      color: var(--ink-muted);
+      font-size: 0.74rem;
+    }
+
+    .tile-offline-note.visible { display: block; }
+
+    /* ================= RIGHT PANEL A: MODE TOGGLE + LIVE KPI & COUNTRY SHARE ================= */
+    .kpi-block {
+      flex: 0 0 auto;
+      padding: 8px 2px 10px;
+      border-top: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .kpi-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .map-status-title {
+      font-size: 0.86rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink-title);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mode-toggle {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 999px;
+      background: #141E2F;
+      border: 1px solid var(--border-strong);
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .mode-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-body);
+      font-family: inherit;
+      font-size: 0.80rem;
+      font-weight: 700;
+      padding: 5px 14px;
+      min-height: 30px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .mode-btn[aria-pressed="true"] {
+      background: var(--eng-fill);
+      color: #0B111A;
+    }
+
+    .mode-btn:hover:not([aria-pressed="true"]) {
+      color: var(--ink-title);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .kpi-metrics-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 18px;
+    }
+
+    .kpi-total-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .kpi-big-num {
+      font-family: 'Oswald', 'Arial Narrow', sans-serif;
+      font-size: clamp(1.65rem, 2.5vw, 2.15rem);
+      font-weight: 700;
+      line-height: 1;
+      color: var(--ink-title);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-big-unit {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .country-share-wrap {
+      flex: 1 1 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .share-bar-track {
+      display: flex;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #1C273A;
+      gap: 1.5px;
+    }
+
+    .share-seg {
+      display: block;
+      flex: 0 0 auto;
+      height: 100%;
+      transition: width 180ms ease;
+    }
+
+    .share-seg-eng { background: var(--eng-fill); }
+    .share-seg-wal { background: var(--wal-fill); }
+    .share-seg-ni  { background: var(--ni-fill); }
+
+    .share-labels {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 10px;
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ================= RIGHT PANEL B: TIMELINE + SCRUBBER ================= */
+    .timeline-section {
+      width: 100%;
+      padding: 6px 2px 4px;
+      background: var(--bg-timeline);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .timeline-header {
+      flex: 0 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 10px;
+      margin-bottom: 4px;
+    }
+
+    .timeline-title {
+      margin: 0;
+      font-size: 0.84rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink-title);
+    }
+
+    .playback-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .play-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 30px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(232, 193, 112, 0.45);
+      background: #172336;
+      color: var(--ink-title);
+      font-family: inherit;
+      font-size: 0.80rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .play-btn:hover {
+      background: #1E2E46;
+      border-color: var(--eng-text);
+    }
+
+    .play-btn[aria-pressed="true"] {
+      background: var(--eng-fill);
+      color: #0B111A;
+      border-color: var(--eng-fill);
+    }
+
+    .speed-group {
+      display: inline-flex;
+      gap: 3px;
+    }
+
+    .speed-btn, .reset-tl-btn {
+      appearance: none;
+      min-width: 32px;
+      min-height: 30px;
+      padding: 0 7px;
+      border-radius: 7px;
+      border: 1px solid var(--border-subtle);
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: inherit;
+      font-size: 0.77rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+      transition: all 120ms ease;
+    }
+
+    .speed-btn[aria-pressed="true"] {
+      background: var(--eng-fill);
+      color: #0B111A;
+      border-color: var(--eng-fill);
+    }
+
+    .speed-btn:hover:not([aria-pressed="true"]),
+    .reset-tl-btn:hover {
+      color: var(--ink-title);
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .timeline-viz-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    #timelineSvg {
+      display: block;
+      width: 100%;
+      height: 196px;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: pointer;
+      outline: none;
+    }
+
+    #timelineSvg:focus-visible {
+      outline: 2px solid var(--eng-text);
+      outline-offset: 3px;
+      border-radius: 6px;
+    }
+
+    /* ================= RIGHT PANEL C: INTERACTIVE REGIONAL SPOTLIGHTS ================= */
+    .spotlights-section {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .spotlights-kicker {
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .spotlights-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .spotlight-btn {
+      appearance: none;
+      text-align: left;
+      padding: 8px 10px 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--border-strong);
+      background: var(--bg-panel);
+      color: var(--ink-body);
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+
+    .spotlight-btn[data-country="0"] { border-left-color: var(--eng-fill); }
+    .spotlight-btn[data-country="1"] { border-left-color: var(--wal-fill); }
+    .spotlight-btn[data-country="2"] { border-left-color: var(--ni-fill); }
+
+    .spotlight-btn:hover {
+      background: var(--bg-elevated);
+      border-color: var(--border-strong);
+    }
+
+    .spotlight-btn[aria-pressed="true"] {
+      background: #19263B;
+      border-color: rgba(248, 207, 123, 0.55);
+    }
+
+    .spotlight-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.80rem;
+      font-weight: 900;
+      color: var(--ink-title);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .spotlight-stat {
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .spotlight-desc {
+      font-size: 0.73rem;
+      line-height: 1.32;
+      color: var(--ink-muted);
+    }
+
+    /* ================= DESKTOP HOVER PILL & TOUCH POPUP ================= */
+    .hover-pill {
+      position: fixed;
+      z-index: 40;
+      pointer-events: none;
+      display: none;
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: rgba(11, 17, 26, 0.95);
+      border: 1px solid var(--border-strong);
+      color: var(--ink-title);
+      font-size: 0.80rem;
+      line-height: 1.35;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+      max-width: 245px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hover-pill.visible { display: block; }
+
+    @media (hover: none), (pointer: coarse) {
+      .hover-pill { display: none !important; }
+    }
+
+    .detail-popup {
+      position: fixed;
+      z-index: 60;
+      display: none;
+      width: min(326px, calc(100vw - 20px));
+      padding: 14px 16px 14px;
+      border-radius: 12px;
+      background: #121B2B;
+      border: 1px solid rgba(232, 193, 112, 0.42);
+      color: #D7E0EB;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+      pointer-events: auto;
+    }
+
+    .detail-popup.visible { display: block; }
+
+    .popup-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .popup-country {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    .popup-area {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 900;
+      color: var(--ink-title);
+      line-height: 1.2;
+    }
+
+    .popup-close {
+      appearance: none;
+      width: 34px;
+      height: 34px;
+      flex: 0 0 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink-title);
+      font-size: 1.25rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      margin: -4px -4px 0 0;
+    }
+
+    .popup-close:hover { background: rgba(255, 255, 255, 0.12); }
+
+    .popup-narrative {
+      margin: 0 0 10px;
+      font-size: 0.85rem;
+      line-height: 1.45;
+      color: #D7E0EB;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .popup-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      padding: 8px 0;
+      border-top: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 10px;
+    }
+
+    .popup-stat-label {
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .popup-stat-val {
+      font-size: 0.92rem;
+      font-weight: 900;
+      color: var(--ink-title);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .popup-spark-label {
+      font-size: 0.74rem;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    #popupSparkSvg {
+      display: block;
+      width: 100%;
+      height: 46px;
+    }
+
+    /* ================= FOOTNOTE & BRANDED FOOTER ================= */
+    .footnote-strip {
+      flex: 0 0 auto;
+      width: 100%;
+      margin: 0;
+      padding: 0 2px;
+      font-size: 0.72rem;
+      line-height: 1.38;
+      color: var(--ink-muted);
+    }
+
+    .branded-footer {
+      flex: 0 0 auto;
+      width: 100%;
+      min-height: 40px;
+      margin-top: 2px;
+      margin-bottom: 6px;
+      padding: 6px clamp(16px, 2.8vw, 42px);
+      background: var(--footer-bg);
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 0 50px 0 50px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+    }
+
+    @media (min-height: 820px) {
+      .branded-footer {
+        min-height: 44px;
+        margin-top: 4px;
+        margin-bottom: 10px;
+        padding: 8px clamp(16px, 2.8vw, 42px);
+      }
+    }
+
+    .footer-logo-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #F3F0E8;
+      flex-shrink: 0;
+    }
+
+    .footer-icon-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      text-decoration: none;
+      transition: transform 120ms ease;
+    }
+
+    .footer-icon-link:hover { transform: scale(1.08); }
+
+    .footer-text {
+      font-family: 'Lato', sans-serif;
+      font-weight: 400;
+      font-size: clamp(0.72rem, 0.92vw, 0.78rem);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--footer-ink);
+      line-height: 1.35;
+    }
+
+    button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--eng-text);
+      outline-offset: 2px;
+    }
+
+    /* ================= MOBILE RESPONSIVENESS ================= */
+    @media (max-width: 600px) {
+      .hero-takeaway { min-height: auto; }
+      .spotlights-grid { grid-template-columns: minmax(0, 1fr); }
+      .carto-meta { display: none; }
+      .map-attribution { bottom: 2px; font-size: 0.64rem; }
+      .branded-footer { border-radius: 0 32px 0 32px; margin-bottom: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <main class="content-frame">
+      <header class="hero-header">
+        <h1 class="hero-title">Buried Heritage: A Record of Reported Treasure Finds</h1>
+        <p class="hero-takeaway" id="eraTakeaway" aria-live="polite">
+          Reported finds across <span class="c-eng">England</span> (95.8%), <span class="c-wal">Wales</span> (4.0%), and <span class="c-ni">Northern Ireland</span> (0.3%) surged nearly 8x from 201 in 1998 to 1,537 in 2024 (1,779* prov. in 2025), led by Norfolk (10.4%) despite an 18% Covid-19 dip in 2020 to 2021.
+        </p>
+      </header>
+
+      <div id="statusBanner" class="status-banner" role="alert">
+        <div id="statusMsg">Loading treasure finds dataset...</div>
+        <label id="filePickerWrap" class="file-picker-btn" style="display:none;">
+          Select local data.json
+          <input id="filePickerInput" class="file-picker-input" type="file" accept=".json,application/json">
+        </label>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- LEFT COLUMN: FULL-HEIGHT BRITISH ISLES MAP -->
+        <section class="map-column" aria-label="British Isles Reported Treasure Finds Map">
+          <div class="map-stage" id="mapStage">
+            <!-- Tier 2 Keyless Fallback: Esri World Dark Gray Canvas -->
+            <div class="map-tile-pane" id="mapTilePane" aria-hidden="true">
+              <div class="tile-layer" id="tileLayerFront"></div>
+              <div class="tile-layer tile-layer-ref" id="tileLayerRef"></div>
+            </div>
+
+            <!-- Tier 1 Primary Keyless Vector Map: Custom-Styled OpenFreeMap (Crisp Land, Zero Maritime Lines!) -->
+            <div class="map-libre-pane" id="mapLibrePane" aria-hidden="true"></div>
+
+            <div class="map-vignette" aria-hidden="true"></div>
+
+            <!-- Interactive HiDPI Bubble Overlay (Fixed British Isles View, No Panning) -->
+            <canvas id="mapCanvas" aria-label="Proportional symbol map of reported treasure finds across the British Isles"></canvas>
+
+            <div class="live-badge" id="liveBadge" aria-live="polite">Click any county bubble for its 1998&ndash;2025* profile</div>
+            <div class="tile-offline-note" id="tileOfflineNote">Basemap tiles require an internet connection</div>
+
+            <div class="size-legend" aria-label="Bubble area size key">
+              <div class="size-legend-title" id="sizeLegendTitle">Bubble Area = Cumulative</div>
+              <svg id="sizeLegendSvg" width="148" height="72" viewBox="0 0 148 72" aria-hidden="true"></svg>
+            </div>
+
+            <div class="map-attribution" id="mapAttribution">
+              Map &copy; <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>
+            </div>
+
+            <div class="carto-meta" aria-hidden="true">
+              <svg class="compass-svg" viewBox="0 0 64 64">
+                <circle cx="32" cy="32" r="20" fill="none" stroke="rgba(152,166,186,0.38)" stroke-width="1"/>
+                <polygon points="32,8 35.5,28.5 32,32 28.5,28.5" fill="#E8C170"/>
+                <polygon points="32,56 35.5,35.5 32,32 28.5,35.5" fill="rgba(152,166,186,0.58)"/>
+                <polygon points="56,32 35.5,35.5 32,32 35.5,28.5" fill="rgba(152,166,186,0.58)"/>
+                <polygon points="8,32 28.5,35.5 32,32 28.5,28.5" fill="rgba(152,166,186,0.58)"/>
+                <text x="32" y="6" text-anchor="middle" fill="#E8C170" font-family="Lato, sans-serif" font-size="7.5" font-weight="700">N</text>
+                <text x="32" y="63" text-anchor="middle" fill="#CBD5E1" font-family="Lato, sans-serif" font-size="7">S</text>
+                <text x="61" y="34.5" text-anchor="middle" fill="#CBD5E1" font-family="Lato, sans-serif" font-size="7">E</text>
+                <text x="3" y="34.5" text-anchor="middle" fill="#CBD5E1" font-family="Lato, sans-serif" font-size="7">W</text>
+              </svg>
+              <div class="scale-bar-wrap">
+                <div class="scale-row"><span>0</span><span id="scaleMiLabel">100 mi</span></div>
+                <div class="scale-line" id="scaleMiLine" style="width:60px"></div>
+                <div class="scale-row"><span>0</span><span id="scaleKmLabel">150 km</span></div>
+                <div class="scale-line" id="scaleKmLine" style="width:60px"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT COLUMN: MODE / KPI + TIMELINE SCRUBBER + INTERACTIVE SPOTLIGHTS -->
+        <div class="panel-column">
+          <section class="kpi-block" aria-label="Active Period Totals and Mode Toggle">
+            <div class="kpi-top-row">
+              <div class="map-status-title" id="mapStatusTitle">CUMULATIVE FINDS &middot; 1998&ndash;2025*</div>
+              <div class="mode-toggle" role="group" aria-label="Map aggregation mode">
+                <button type="button" class="mode-btn" id="btnModeCumulative" aria-pressed="true">Cumulative</button>
+                <button type="button" class="mode-btn" id="btnModeAnnual" aria-pressed="false">Annual</button>
+              </div>
+            </div>
+            <div class="kpi-metrics-row">
+              <div class="kpi-total-wrap">
+                <span class="kpi-big-num" id="kpiTotalNum">21,821</span>
+                <span class="kpi-big-unit" id="kpiTotalUnit">finds</span>
+              </div>
+              <div class="country-share-wrap">
+                <div class="share-bar-track" aria-hidden="true">
+                  <span class="share-seg share-seg-eng" id="segEng" style="width:95.8%"></span>
+                  <span class="share-seg share-seg-wal" id="segWal" style="width:3.9%"></span>
+                  <span class="share-seg share-seg-ni"  id="segNi"  style="width:0.3%"></span>
+                </div>
+                <div class="share-labels" id="shareLabels">
+                  <span><strong class="c-eng">England</strong> 95.8%</span>
+                  <span><strong class="c-wal">Wales</strong> 4.0%</span>
+                  <span><strong class="c-ni">NI</strong> 0.3%</span>
+                  <span id="kpiScopeNote">26 Unknown</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="timeline-section" aria-label="Annual Treasure Finds Timeline and Scrubber">
+            <div class="timeline-header">
+              <h2 class="timeline-title">Annual Volume by Year (1998&ndash;2025)</h2>
+              <div class="playback-controls">
+                <button type="button" class="play-btn" id="btnPlay" aria-pressed="false" aria-label="Play timeline animation">
+                  <svg id="playIconSvg" width="10" height="11" viewBox="0 0 11 12" aria-hidden="true">
+                    <polygon points="1,1 10,6 1,11" fill="currentColor"></polygon>
+                  </svg>
+                  <span id="playBtnLabel">Play</span>
+                </button>
+                <div class="speed-group" role="group" aria-label="Playback speed">
+                  <button type="button" class="speed-btn" data-speed="1" aria-pressed="true">1x</button>
+                  <button type="button" class="speed-btn" data-speed="2" aria-pressed="false">2x</button>
+                  <button type="button" class="speed-btn" data-speed="4" aria-pressed="false">4x</button>
+                </div>
+                <button type="button" class="reset-tl-btn" id="btnResetTimeline" aria-label="Reset timeline to full 1998 to 2025 span">Reset</button>
+              </div>
+            </div>
+
+            <div class="timeline-viz-wrap" id="timelineWrap">
+              <svg id="timelineSvg" role="slider" tabindex="0"
+                   aria-label="Timeline year scrubber from 1998 to 2025"
+                   aria-valuemin="1998" aria-valuemax="2025" aria-valuenow="2025"></svg>
+            </div>
+          </section>
+
+          <section class="spotlights-section" aria-label="Regional Spotlights">
+            <div class="spotlights-kicker">Regional Spotlights (Click to Inspect on Map)</div>
+            <div class="spotlights-grid">
+              <button type="button" class="spotlight-btn" data-area="Norfolk" data-country="0" aria-pressed="false">
+                <div class="spotlight-head"><span>Norfolk</span><span class="spotlight-stat c-eng">2,268 (10.4%)</span></div>
+                <div class="spotlight-desc">Led 23 of 25 years; eased -1.15/yr (2012 to 2024).</div>
+              </button>
+              <button type="button" class="spotlight-btn" data-area="Hampshire" data-country="0" aria-pressed="false">
+                <div class="spotlight-head"><span>Hampshire</span><span class="spotlight-stat c-eng">1,255 (+5.88/yr)</span></div>
+                <div class="spotlight-desc">Fastest growth; #1 in 2019 (104) and 2025* (173).</div>
+              </button>
+              <button type="button" class="spotlight-btn" data-area="The Vale of Glamorgan" data-country="1" aria-pressed="false">
+                <div class="spotlight-head"><span>Vale of Glamorgan</span><span class="spotlight-stat c-wal">156 (18.0%)</span></div>
+                <div class="spotlight-desc">Top area in Wales, ahead of Powys (112).</div>
+              </button>
+              <button type="button" class="spotlight-btn" data-area="Down" data-country="2" aria-pressed="false">
+                <div class="spotlight-head"><span>Down</span><span class="spotlight-stat c-ni">35 (56.5%)</span></div>
+                <div class="spotlight-desc">Over half of Northern Ireland's 62 total finds.</div>
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <p class="footnote-strip">
+        *2025 figures are provisional. 2009 to 2011 data unavailable. Merged pairs: Berkshire; Durham and Darlington; Lincolnshire, North and North East. 26 "Unknown" finds (20 England, 6 Wales) are excluded from map pins, kept in timeline totals. Scotland and Ireland are outside dataset scope.
+      </p>
+    </main>
+
+    <footer class="branded-footer" aria-label="Attribution and data source">
+      <div class="footer-logo-pill">
+        <a class="footer-icon-link" href="https://www.linkedin.com/in/meier2k8/" target="_blank" rel="noopener noreferrer" aria-label="Matt Meier on LinkedIn">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="display:block"><rect width="24" height="24" rx="4.2" fill="#0A66C2"/><circle cx="7.1" cy="7.2" r="1.55" fill="#FFFFFF"/><rect x="5.75" y="10.1" width="2.7" height="8.4" fill="#FFFFFF"/><path d="M10.4 10.1h2.58v1.18h.04c.36-.68 1.24-1.4 2.55-1.4 2.73 0 3.23 1.8 3.23 4.13v4.49h-2.7v-3.98c0-.95-.02-2.17-1.32-2.17-1.33 0-1.53 1.04-1.53 2.1v4.05h-2.7V10.1z" fill="#FFFFFF"/></svg>
+        </a>
+        <a class="footer-icon-link" href="https://public.tableau.com/app/profile/matt5450/vizzes" target="_blank" rel="noopener noreferrer" aria-label="Matt Meier on Tableau Public">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="display:block"><g stroke-linecap="butt"><path d="M12 8.2v7.6M8.2 12h7.6" stroke="#E97627" stroke-width="1.95"/><path d="M6.4 3.6v5.2M3.8 6.2h5.2" stroke="#EB912C" stroke-width="1.55"/><path d="M17.6 3.6v5.2M15 6.2h5.2" stroke="#5B8291" stroke-width="1.55"/><path d="M6.4 15.2v5.2M3.8 17.8h5.2" stroke="#C72035" stroke-width="1.55"/><path d="M17.6 15.2v5.2M15 17.8h5.2" stroke="#1F447E" stroke-width="1.55"/><path d="M12 1.2v3.6M10.2 3h3.6" stroke="#7195A3" stroke-width="1.25"/><path d="M12 19.2v3.6M10.2 21h3.6" stroke="#59658B" stroke-width="1.25"/><path d="M2.6 10.2v3.6M0.8 12h3.6" stroke="#7195A3" stroke-width="1.25"/><path d="M21.4 10.2v3.6M19.6 12h3.6" stroke="#59658B" stroke-width="1.25"/></g></svg>
+        </a>
+      </div>
+      <div class="footer-text">CREATED BY MATT MEIER &nbsp;|&nbsp; #TIDYTUESDAY 2026 WEEK 51 &nbsp;|&nbsp; SOURCE: GOV.UK (REPORTED TREASURE FINDS)</div>
+    </footer>
+  </div>
+
+  <div class="hover-pill" id="hoverPill" role="status" aria-hidden="true"></div>
+
+  <div class="detail-popup" id="detailPopup" role="dialog" aria-modal="false" aria-labelledby="popupAreaTitle">
+    <div class="popup-header">
+      <div>
+        <div class="popup-country" id="popupCountry"></div>
+        <h3 class="popup-area" id="popupAreaTitle"></h3>
+      </div>
+      <button type="button" class="popup-close" id="popupCloseBtn" aria-label="Close area details">&times;</button>
+    </div>
+    <p class="popup-narrative" id="popupNarrative"></p>
+    <div class="popup-stats">
+      <div>
+        <div class="popup-stat-label" id="popupStat1Label">Cumulative</div>
+        <div class="popup-stat-val" id="popupStat1Val">0</div>
+      </div>
+      <div>
+        <div class="popup-stat-label">Peak Year</div>
+        <div class="popup-stat-val" id="popupStat2Val">-</div>
+      </div>
+      <div>
+        <div class="popup-stat-label">2012&ndash;24 Trend</div>
+        <div class="popup-stat-val" id="popupStat3Val">-</div>
+      </div>
+    </div>
+    <div class="popup-spark-label">Annual finds profile (1998 to 2025*; 2009 to 2011 gap shown blank)</div>
+    <svg id="popupSparkSvg" viewBox="0 0 290 46" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+  <script>
+  (function () {
+    "use strict";
+
+    var CACHE_KEY = "tt2026w51_buried_heritage_v5";
+    var OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/dark";
+    var COUNTRY_STYLES = [
+      { name: "England",          fill: "#E3A947", fillRgba: "rgba(227, 169, 71, 0.80)",  stroke: "#F8CF7B", text: "#F2BE5C" },
+      { name: "Wales",            fill: "#2DB6B3", fillRgba: "rgba(45, 182, 179, 0.82)",  stroke: "#7EE2DF", text: "#4FD1CC" },
+      { name: "Northern Ireland", fill: "#8B8CF8", fillRgba: "rgba(139, 140, 248, 0.84)", stroke: "#C2C3FF", text: "#A5A6FF" }
+    ];
+
+    /* Open-water maritime masks isolating ONLY the British Isles (hides Continental Europe, Norway, Iberia, Faroes, Iceland) */
+    var MASK_SOUTH_EAST = [
+      [-60.0, 49.35], [-7.50, 49.35], [-5.50, 49.50], [-3.50, 49.85],
+      [-1.90, 50.10], [-0.50, 50.30], [ 0.60, 50.52], [ 1.25, 50.82],
+      [ 1.56, 51.02], [ 1.80, 51.32], [ 2.30, 51.85], [ 2.65, 52.55],
+      [ 3.10, 53.80], [ 3.60, 56.00], [ 3.80, 61.10], [ 3.80, 75.00],
+      [ 60.0, 75.00], [ 60.0, 25.00], [-60.0, 25.00], [-60.0, 49.35]
+    ];
+    var MASK_NORTH = [
+      [-60.0, 61.10], [60.0, 61.10], [60.0, 75.00], [-60.0, 75.00], [-60.0, 61.10]
+    ];
+
+    /* ================= EXACT WEB MERCATOR (EPSG:3857) PROJECTION ================= */
+    function lonToNx(lon) { return (lon + 180) / 360; }
+    function nxToLon(nx)  { return nx * 360 - 180; }
+    function latToNy(lat) {
+      var rad = lat * Math.PI / 180;
+      return 0.5 - Math.log(Math.tan(Math.PI / 4 + rad / 2)) / (2 * Math.PI);
+    }
+    function nyToLat(ny) {
+      var n = Math.PI - 2 * Math.PI * ny;
+      return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    }
+
+    var state = {
+      data: null,
+      areaByName: new Map(),
+      mode: "cumulative",
+      yearIdx: 24,
+      isPlaying: false,
+      speed: 1,
+      playTimer: null,
+      mapW: 540,
+      mapH: 560,
+      z: 5.6,
+      centerNx: lonToNx(-4.3),
+      centerNy: latToNy(54.3),
+      mlMap: null,
+      mlReady: false,
+      rasterActive: false,
+      tileCache: new Map(),
+      refCache: new Map(),
+      tileFailCount: 0,
+      tileSuccessCount: 0,
+      selectedArea: null,
+      hoveredArea: null,
+      hoverYear: null,
+      scrubDragging: false
+    };
+
+    var elStatus      = document.getElementById("statusBanner");
+    var elStatusMsg   = document.getElementById("statusMsg");
+    var elPickerWrap  = document.getElementById("filePickerWrap");
+    var elPickerInput = document.getElementById("filePickerInput");
+    var elTakeaway    = document.getElementById("eraTakeaway");
+    var elMapTitle    = document.getElementById("mapStatusTitle");
+    var elKpiTotal    = document.getElementById("kpiTotalNum");
+    var elKpiUnit     = document.getElementById("kpiTotalUnit");
+    var elSegEng      = document.getElementById("segEng");
+    var elSegWal      = document.getElementById("segWal");
+    var elSegNi       = document.getElementById("segNi");
+    var elShareLabels = document.getElementById("shareLabels");
+    var elLiveBadge   = document.getElementById("liveBadge");
+    var elOfflineNote = document.getElementById("tileOfflineNote");
+    var elMapStage    = document.getElementById("mapStage");
+    var elMapLibre    = document.getElementById("mapLibrePane");
+    var elTilePane    = document.getElementById("mapTilePane");
+    var elTileFront   = document.getElementById("tileLayerFront");
+    var elTileRef     = document.getElementById("tileLayerRef");
+    var elMapAttr     = document.getElementById("mapAttribution");
+    var canvas        = document.getElementById("mapCanvas");
+    var ctx           = canvas.getContext("2d");
+    var elLegendSvg   = document.getElementById("sizeLegendSvg");
+    var elLegendTitle = document.getElementById("sizeLegendTitle");
+    var elTimelineWrap = document.getElementById("timelineWrap");
+    var elTimelineSvg = document.getElementById("timelineSvg");
+    var elHoverPill   = document.getElementById("hoverPill");
+    var elPopup       = document.getElementById("detailPopup");
+    var elPopupClose  = document.getElementById("popupCloseBtn");
+    var btnCum        = document.getElementById("btnModeCumulative");
+    var btnAnn        = document.getElementById("btnModeAnnual");
+    var btnPlay       = document.getElementById("btnPlay");
+    var elPlayIcon    = document.getElementById("playIconSvg");
+    var elPlayLabel   = document.getElementById("playBtnLabel");
+    var btnResetTl    = document.getElementById("btnResetTimeline");
+    var speedBtns     = Array.prototype.slice.call(document.querySelectorAll(".speed-btn"));
+    var spotBtns      = Array.prototype.slice.call(document.querySelectorAll(".spotlight-btn"));
+
+    function fmt(n) { return Number(n).toLocaleString("en-US"); }
+    function worldPx() { return 256 * Math.pow(2, state.z); }
+
+    function nxNyToScreen(nx, ny) {
+      var wp = worldPx();
+      return {
+        x: state.mapW * 0.5 + (nx - state.centerNx) * wp,
+        y: state.mapH * 0.5 + (ny - state.centerNy) * wp
+      };
+    }
+
+    function lonLatToScreen(lon, lat) {
+      return nxNyToScreen(lonToNx(lon), latToNy(lat));
+    }
+
+    function showStatus(msg, showPicker) {
+      elStatusMsg.textContent = msg;
+      elPickerWrap.style.display = showPicker ? "inline-block" : "none";
+      elStatus.classList.add("visible");
+    }
+
+    function hideStatus() {
+      elStatus.classList.remove("visible");
+    }
+
+    window.addEventListener("error", function (evt) {
+      if (evt && evt.filename && evt.filename.indexOf("maplibre") !== -1) {
+        activateRasterFallback();
+        return;
+      }
+      showStatus("Runtime error: " + (evt && evt.message ? evt.message : "Unexpected script failure."), false);
+    });
+    window.addEventListener("unhandledrejection", function (evt) {
+      var reason = evt && evt.reason ? (evt.reason.message || String(evt.reason)) : "Unhandled async failure.";
+      if (reason.toLowerCase().indexOf("maplibre") !== -1 || reason.toLowerCase().indexOf("webgl") !== -1) {
+        activateRasterFallback();
+        return;
+      }
+      showStatus("Data load error: " + reason, true);
+    });
+
+    /* ================= RESILIENT LOCAL-FIRST DATA LOADER ================= */
+    function loadData() {
+      if (window.location.protocol === "file:") {
+        showStatus("Opened directly from disk (file://). Browser security blocks fetching data.json directly. Click below to load data.json, or run py serve.py.", true);
+        return;
+      }
+      try {
+        var cached = sessionStorage.getItem(CACHE_KEY);
+        if (cached) {
+          var parsed = JSON.parse(cached);
+          if (parsed && parsed.meta && parsed.areas && parsed.timeline) {
+            initApp(parsed);
+            return;
+          }
+        }
+      } catch (e) {}
+
+      showStatus("Loading reported treasure dataset...", false);
+      var isLocal = (location.hostname === "localhost" || location.hostname === "127.0.0.1");
+      var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, 15000) : null;
+
+      fetch("./data.json", {
+        cache: isLocal ? "no-store" : "default",
+        signal: controller ? controller.signal : undefined
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function (json) {
+          if (timer) clearTimeout(timer);
+          cacheAndInit(json);
+        })
+        .catch(function () {
+          if (timer) clearTimeout(timer);
+          fallbackXhr();
+        });
+    }
+
+    function fallbackXhr() {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", "./data.json", true);
+      xhr.timeout = 15000;
+      xhr.onload = function () {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try { cacheAndInit(JSON.parse(xhr.responseText)); }
+          catch (err) { showStatus("Unable to parse data.json: " + err.message, true); }
+        } else {
+          showStatus("Could not fetch ./data.json (status " + xhr.status + "). Select a local copy below.", true);
+        }
+      };
+      xhr.onerror = xhr.ontimeout = function () {
+        showStatus("Network timeout loading ./data.json. Select a local copy below or refresh.", true);
+      };
+      xhr.send();
+    }
+
+    function cacheAndInit(json) {
+      try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(json)); } catch (e) {}
+      hideStatus();
+      initApp(json);
+    }
+
+    elPickerInput.addEventListener("change", function (evt) {
+      var file = evt.target.files && evt.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          var parsed = JSON.parse(e.target.result);
+          hideStatus();
+          initApp(parsed);
+        } catch (err) {
+          showStatus("Selected file is not valid JSON: " + err.message, true);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    /* ================= PRE-INDEX DATA & MERCATOR COORDS ================= */
+    function prepareData(raw) {
+      var nYears = raw.meta.years.length;
+      state.areaByName.clear();
+      raw.areas.forEach(function (a) {
+        var cum = new Array(nYears);
+        var acc = 0;
+        for (var i = 0; i < nYears; i++) {
+          acc += a.v[i];
+          cum[i] = acc;
+        }
+        a.cum = cum;
+        a.nx = lonToNx(a.lon);
+        a.ny = latToNy(a.lat);
+        state.areaByName.set(a.a, a);
+      });
+      return raw;
+    }
+
+    function getAreaValue(area, idx, mode) {
+      return mode === "cumulative" ? area.cum[idx] : area.v[idx];
+    }
+
+    function getActiveMaxValue() {
+      if (!state.data) return 2268;
+      return state.mode === "cumulative"
+        ? state.data.meta.maxCumulativeArea
+        : state.data.meta.maxAnnualArea;
+    }
+
+    /* ================= LOCKED BRITISH ISLES FRAMING (NO PANNING) ================= */
+    function computeBritishIslesView() {
+      // Exact British Isles frame: West Ireland (-10.65) to East Anglia (+2.00), Cornwall (49.75) to Northern Scotland (58.75)
+      var lonMin = -10.65;
+      var lonMax =  2.00;
+      var latMin = 49.75;
+      var latMax = 58.75;
+
+      var nx0 = lonToNx(lonMin), nx1 = lonToNx(lonMax);
+      var ny0 = latToNy(latMax), ny1 = latToNy(latMin);
+      var zx = Math.log2(Math.max(120, state.mapW - 24) / (256 * (nx1 - nx0)));
+      var zy = Math.log2(Math.max(120, state.mapH - 18) / (256 * (ny1 - ny0)));
+      state.z = Math.max(4.4, Math.min(7.0, Math.min(zx, zy)));
+      state.centerNx = (nx0 + nx1) * 0.5;
+      state.centerNy = (ny0 + ny1) * 0.5;
+    }
+
+    function calcScreenRadius(val) {
+      if (val <= 0) return 0;
+      var maxVal = getActiveMaxValue();
+      var maxR = Math.min(28, Math.max(17, Math.min(state.mapW, state.mapH) * 0.050));
+      var minR = 3.0;
+      var r = Math.sqrt(val / maxVal) * maxR;
+      return Math.max(minR, r);
+    }
+
+    /* ================= CUSTOM CARTOGRAPHIC OPENFREEMAP STYLE (PROMINENT LAND, ZERO MARITIME LINES!) ================= */
+    function buildCleanBritishIslesStyle(rawStyle) {
+      var srcKeys = rawStyle && rawStyle.sources ? Object.keys(rawStyle.sources) : [];
+      var srcName = srcKeys.length ? srcKeys[0] : "openmaptiles";
+      var fontStack = ["Noto Sans Regular"];
+      if (rawStyle && Array.isArray(rawStyle.layers)) {
+        for (var i = 0; i < rawStyle.layers.length; i++) {
+          var l = rawStyle.layers[i];
+          if (l.layout && Array.isArray(l.layout["text-font"]) && l.layout["text-font"].length) {
+            fontStack = l.layout["text-font"];
+            break;
+          }
+        }
+      }
+
+      var sources = {};
+      if (rawStyle && rawStyle.sources) {
+        for (var k in rawStyle.sources) {
+          if (Object.prototype.hasOwnProperty.call(rawStyle.sources, k)) {
+            sources[k] = rawStyle.sources[k];
+          }
+        }
+      } else {
+        sources[srcName] = { type: "vector", url: "https://tiles.openfreemap.org/planet" };
+      }
+
+      // Native GeoJSON ocean mask inside MapLibre hides Continental Europe land, borders AND labels seamlessly!
+      sources["europe_mask"] = {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: [
+            { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [MASK_SOUTH_EAST] } },
+            { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [MASK_NORTH] } }
+          ]
+        }
+      };
+
+      var styleObj = {
+        version: 8,
+        name: "Buried Heritage British Isles Dark Slate",
+        sources: sources,
+        glyphs: (rawStyle && rawStyle.glyphs) ? rawStyle.glyphs : "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+        layers: [
+          /* 1. LAND FILL (In OpenMapTiles, background IS the landmass!) */
+          {
+            id: "land-base",
+            type: "background",
+            paint: { "background-color": "#2B3E59" }
+          },
+          /* 2. SUBTLE TOPOGRAPHY / LANDCOVER ON LAND */
+          {
+            id: "landcover-relief",
+            type: "fill",
+            source: srcName,
+            "source-layer": "landcover",
+            paint: {
+              "fill-color": "#334A69",
+              "fill-opacity": 0.30
+            }
+          },
+          /* 3. SUBTLE NATIONAL PARKS & URBAN FOOTPRINTS */
+          {
+            id: "landuse-urban",
+            type: "fill",
+            source: srcName,
+            "source-layer": "landuse",
+            filter: ["==", ["get", "class"], "residential"],
+            paint: {
+              "fill-color": "#364E6E",
+              "fill-opacity": 0.28
+            }
+          },
+          /* 4. MAJOR INLAND RIVERS */
+          {
+            id: "waterway-rivers",
+            type: "line",
+            source: srcName,
+            "source-layer": "waterway",
+            paint: {
+              "line-color": "#162336",
+              "line-width": 0.9,
+              "line-opacity": 0.75
+            }
+          },
+          /* 5. OCEAN, SEAS, ESTUARIES & LAKES (Carved cleanly out of land in exact #0B111A!) */
+          {
+            id: "water-fill",
+            type: "fill",
+            source: srcName,
+            "source-layer": "water",
+            paint: { "fill-color": "#0B111A" }
+          },
+          /* 6. HOME-NATION LAND BORDERS ONLY (England-Wales & England-Scotland; STRICTLY ZERO maritime/territorial water lines!) */
+          {
+            id: "border-home-nations",
+            type: "line",
+            source: srcName,
+            "source-layer": "boundary",
+            filter: ["all", ["==", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]],
+            paint: {
+              "line-color": "#5D789E",
+              "line-width": 1.0,
+              "line-dasharray": [4, 3],
+              "line-opacity": 0.78
+            }
+          },
+          /* 7. NATIONAL LAND BORDER ONLY (UK-Ireland; STRICTLY ZERO maritime/territorial water lines!) */
+          {
+            id: "border-national-land",
+            type: "line",
+            source: srcName,
+            "source-layer": "boundary",
+            filter: ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]],
+            paint: {
+              "line-color": "#7490B8",
+              "line-width": 1.35,
+              "line-opacity": 0.85
+            }
+          },
+          /* 8. SUBTLE MAJOR BRITISH ISLES CITY REFERENCE LABELS */
+          {
+            id: "place-major-cities",
+            type: "symbol",
+            source: srcName,
+            "source-layer": "place",
+            filter: ["all", ["==", ["get", "class"], "city"], ["<=", ["get", "rank"], 5]],
+            layout: {
+              "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
+              "text-font": fontStack,
+              "text-size": 10.5,
+              "text-letter-spacing": 0.03,
+              "text-padding": 10
+            },
+            paint: {
+              "text-color": "#9FB3CE",
+              "text-halo-color": "rgba(18, 28, 44, 0.88)",
+              "text-halo-width": 1.4,
+              "text-opacity": 0.78
+            }
+          },
+          /* 9. OPEN-WATER OCEAN MASK OVER CONTINENTAL EUROPE, NORWAY, IBERIA, FAROES & ICELAND (Hides land, borders & labels!) */
+          {
+            id: "mask-outside-british-isles",
+            type: "fill",
+            source: "europe_mask",
+            paint: { "fill-color": "#0B111A" }
+          }
+        ]
+      };
+      if (rawStyle && rawStyle.sprite) styleObj.sprite = rawStyle.sprite;
+      return styleObj;
+    }
+
+    function initBasemap() {
+      if (typeof window.maplibregl !== "undefined" && typeof window.maplibregl.Map === "function") {
+        fetchAndBootMapLibre();
+      } else {
+        var s = document.createElement("script");
+        s.src = "https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js";
+        s.onload = function () {
+          if (typeof window.maplibregl !== "undefined" && typeof window.maplibregl.Map === "function") {
+            fetchAndBootMapLibre();
+          } else {
+            activateRasterFallback();
+          }
+        };
+        s.onerror = function () { activateRasterFallback(); };
+        document.head.appendChild(s);
+      }
+    }
+
+    function fetchAndBootMapLibre() {
+      var fallbackTimer = setTimeout(function () {
+        if (!state.mlReady) activateRasterFallback();
+      }, 4500);
+
+      fetch(OPENFREEMAP_STYLE)
+        .then(function (r) {
+          if (!r.ok) throw new Error("Style HTTP " + r.status);
+          return r.json();
+        })
+        .then(function (rawStyle) {
+          var cleanStyle = buildCleanBritishIslesStyle(rawStyle);
+          mountMapLibre(cleanStyle, fallbackTimer);
+        })
+        .catch(function () {
+          // Try direct OpenFreeMap planet vector style without style fetch
+          try {
+            var directStyle = buildCleanBritishIslesStyle(null);
+            mountMapLibre(directStyle, fallbackTimer);
+          } catch (e) {
+            clearTimeout(fallbackTimer);
+            activateRasterFallback();
+          }
+        });
+    }
+
+    function mountMapLibre(cleanStyle, fallbackTimer) {
+      try {
+        var ml = new window.maplibregl.Map({
+          container: elMapLibre,
+          style: cleanStyle,
+          center: [nxToLon(state.centerNx), nyToLat(state.centerNy)],
+          zoom: Math.max(0, state.z - 1),
+          interactive: false,
+          attributionControl: false,
+          fadeDuration: 0,
+          trackResize: false
+        });
+        state.mlMap = ml;
+
+        ml.on("load", function () {
+          clearTimeout(fallbackTimer);
+          state.mlReady = true;
+          state.rasterActive = false;
+          elMapLibre.classList.add("ready");
+          elTilePane.style.display = "none";
+          elOfflineNote.classList.remove("visible");
+          elMapAttr.innerHTML = 'Map &copy; <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
+          ml.resize();
+          syncBasemap();
+          renderMap();
+        });
+
+        ml.on("error", function () {
+          if (!state.mlReady) {
+            clearTimeout(fallbackTimer);
+            activateRasterFallback();
+          }
+        });
+      } catch (err) {
+        clearTimeout(fallbackTimer);
+        activateRasterFallback();
+      }
+    }
+
+    function activateRasterFallback() {
+      if (state.mlReady) return;
+      state.rasterActive = true;
+      elTilePane.style.display = "block";
+      elMapAttr.innerHTML = 'Map &copy; <a href="https://www.esri.com" target="_blank" rel="noopener noreferrer">Esri</a>, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
+      renderRasterTiles();
+      renderMap();
+    }
+
+    function syncBasemap() {
+      if (state.mlMap && state.mlReady) {
+        state.mlMap.jumpTo({
+          center: [nxToLon(state.centerNx), nyToLat(state.centerNy)],
+          zoom: Math.max(0, state.z - 1)
+        });
+      } else if (state.rasterActive) {
+        renderRasterTiles();
+      }
+    }
+
+    /* ================= TIER 2 KEYLESS RASTER FALLBACK (ESRI DARK GRAY + OSM) ================= */
+    function rasterUrlFor(providerIdx, tz, tx, ty) {
+      if (providerIdx === 0) {
+        return "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/" + tz + "/" + ty + "/" + tx;
+      }
+      return "https://tile.openstreetmap.org/" + tz + "/" + tx + "/" + ty + ".png";
+    }
+
+    function esriRefUrlFor(tz, tx, ty) {
+      return "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/" + tz + "/" + ty + "/" + tx;
+    }
+
+    function getOrCreateTile(cache, tz, tx, ty, isRef) {
+      var key = (isRef ? "r/" : "b/") + tz + "/" + tx + "/" + ty;
+      var entry = cache.get(key);
+      if (entry) return entry;
+
+      var img = document.createElement("img");
+      img.className = "map-tile";
+      img.alt = "";
+      img.decoding = "async";
+      img.style.opacity = "0";
+
+      entry = { key: key, tz: tz, tx: tx, ty: ty, img: img, loaded: false, provider: 0 };
+      img.onload = function () {
+        entry.loaded = true;
+        if (!isRef) {
+          state.tileSuccessCount++;
+          elOfflineNote.classList.remove("visible");
+        }
+        img.style.opacity = "1";
+      };
+      img.onerror = function () {
+        if (isRef) return;
+        if (entry.provider < 1) {
+          entry.provider++;
+          img.classList.add("tile-osm-dark");
+          img.src = rasterUrlFor(entry.provider, tz, tx, ty);
+        } else {
+          state.tileFailCount++;
+          if (state.tileSuccessCount === 0 && state.tileFailCount >= 4) {
+            elOfflineNote.classList.add("visible");
+          }
+        }
+      };
+      img.src = isRef ? esriRefUrlFor(tz, tx, ty) : rasterUrlFor(0, tz, tx, ty);
+      cache.set(key, entry);
+      return entry;
+    }
+
+    function renderTileZoomInto(container, cache, tz, isRef) {
+      var wp = worldPx();
+      var nTiles = Math.pow(2, tz);
+      var tileCss = wp / nTiles;
+      var minNx = state.centerNx - (state.mapW * 0.5) / wp;
+      var maxNx = state.centerNx + (state.mapW * 0.5) / wp;
+      var minNy = state.centerNy - (state.mapH * 0.5) / wp;
+      var maxNy = state.centerNy + (state.mapH * 0.5) / wp;
+
+      var txMin = Math.max(0, Math.floor(minNx * nTiles) - 1);
+      var txMax = Math.min(nTiles - 1, Math.floor(maxNx * nTiles) + 1);
+      var tyMin = Math.max(0, Math.floor(minNy * nTiles) - 1);
+      var tyMax = Math.min(nTiles - 1, Math.floor(maxNy * nTiles) + 1);
+
+      var needed = new Set();
+      var sizePx = (tileCss + 0.75).toFixed(2) + "px";
+
+      for (var tx = txMin; tx <= txMax; tx++) {
+        for (var ty = tyMin; ty <= tyMax; ty++) {
+          var key = (isRef ? "r/" : "b/") + tz + "/" + tx + "/" + ty;
+          var entry = getOrCreateTile(cache, tz, tx, ty, isRef);
+          if (!entry) continue;
+          needed.add(key);
+          var left = state.mapW * 0.5 + (tx / nTiles - state.centerNx) * wp;
+          var top  = state.mapH * 0.5 + (ty / nTiles - state.centerNy) * wp;
+          var img = entry.img;
+          img.dataset.key = key;
+          img.style.width = sizePx;
+          img.style.height = sizePx;
+          img.style.transform = "translate3d(" + left.toFixed(1) + "px," + top.toFixed(1) + "px,0)";
+          if (img.parentNode !== container) container.appendChild(img);
+        }
+      }
+
+      var child = container.firstChild;
+      while (child) {
+        var next = child.nextSibling;
+        if (!needed.has(child.dataset.key)) container.removeChild(child);
+        child = next;
+      }
+    }
+
+    function renderRasterTiles() {
+      var tz = Math.max(4, Math.min(8, Math.floor(state.z + 0.4)));
+      renderTileZoomInto(elTileFront, state.tileCache, tz, false);
+      renderTileZoomInto(elTileRef, state.refCache, tz, true);
+    }
+
+    /* ================= DYNAMIC ERA SUBTITLE, KPI & COUNTRY BREAKDOWN ================= */
+    function updateHeaderAndCopy() {
+      var d = state.data;
+      if (!d) return;
+      var tl = d.timeline[state.yearIdx];
+      var yr = tl.y;
+      var isProv = (yr === d.meta.provisionalYear);
+      var yrLabel = isProv ? (yr + "*") : String(yr);
+      var isFullEnd = (state.yearIdx === d.meta.years.length - 1);
+
+      var totalVal, cVals, unkVal;
+      if (state.mode === "cumulative") {
+        elMapTitle.textContent = "CUMULATIVE FINDS \u00B7 1998\u2013" + yrLabel;
+        totalVal = tl.cum;
+        cVals = tl.cumC;
+        unkVal = 0;
+        for (var i = 0; i <= state.yearIdx; i++) unkVal += d.timeline[i].unk;
+        elKpiUnit.textContent = "total finds";
+      } else {
+        elMapTitle.textContent = "ANNUAL FINDS \u00B7 " + yrLabel + (isProv ? " (PROVISIONAL)" : "");
+        totalVal = tl.n;
+        cVals = tl.c;
+        unkVal = tl.unk;
+        elKpiUnit.textContent = "finds in " + yrLabel;
+      }
+
+      elKpiTotal.textContent = fmt(totalVal);
+      var denom = Math.max(1, totalVal);
+      var engPct = (cVals[0] / denom) * 100;
+      var walPct = (cVals[1] / denom) * 100;
+      var niPct  = (cVals[2] / denom) * 100;
+
+      // Ensure visible hairline slice when >0
+      elSegEng.style.width = engPct.toFixed(2) + "%";
+      elSegWal.style.width = (cVals[1] > 0 ? Math.max(1.2, walPct) : 0).toFixed(2) + "%";
+      elSegNi.style.width  = (cVals[2] > 0 ? Math.max(0.8, niPct) : 0).toFixed(2) + "%";
+
+      elShareLabels.innerHTML =
+        '<span><strong class="c-eng">England</strong> ' + engPct.toFixed(1) + '%</span>' +
+        '<span><strong class="c-wal">Wales</strong> ' + walPct.toFixed(1) + '%</span>' +
+        '<span><strong class="c-ni">NI</strong> ' + niPct.toFixed(1) + '%</span>' +
+        '<span>' + fmt(unkVal) + ' Unknown</span>';
+
+      if (state.mode === "annual" || !isFullEnd || state.isPlaying) {
+        elLiveBadge.innerHTML = (state.mode === "annual" ? "Year " : "Through ") +
+          "<strong>" + yrLabel + "</strong> &middot; #1 in " + yrLabel + ": " + tl.topArea + " (" + fmt(tl.topN) + ")";
+      } else {
+        elLiveBadge.innerHTML = "<strong>British Isles</strong> &middot; Click any bubble for 1998&ndash;2025* profile";
+      }
+
+      var html = "";
+      if (isFullEnd && state.mode === "cumulative" && !state.isPlaying) {
+        html = 'Reported finds across <span class="c-eng">England</span> (95.8%), <span class="c-wal">Wales</span> (4.0%), and <span class="c-ni">Northern Ireland</span> (0.3%) surged nearly 8x from 201 in 1998 to 1,537 in 2024 (1,779* prov. in 2025), led by Norfolk (10.4%) despite an 18% Covid-19 dip in 2020 to 2021.';
+      } else if (yr <= 2002) {
+        html = '<span class="era-lead">Early Reporting Era (1998 to 2002):</span> Annual volumes held near 200 to 240 finds per year. By ' + yrLabel + ', <span class="c-eng">England</span> logged ' + fmt(tl.cumC[0]) + ' cumulative finds alongside ' + fmt(tl.cumC[1]) + ' in <span class="c-wal">Wales</span> and ' + fmt(tl.cumC[2]) + ' in <span class="c-ni">Northern Ireland</span>.';
+      } else if (yr <= 2008) {
+        html = '<span class="era-lead">Rapid Expansion (2003 to 2008):</span> Reported finds jumped 77.9% in 2003 (240 to 427) and reached 806 by 2008. Through ' + yrLabel + ', cumulative finds reached ' + fmt(tl.cum) + ' with ' + tl.topArea + ' leading ' + yrLabel + ' (' + fmt(tl.topN) + ').';
+      } else if (yr <= 2019) {
+        html = '<span class="era-lead">Modern Growth Era (2012 to 2019):</span> After the 2009 to 2011 data gap, annual reports topped 1,000 in 2014 and hit 1,303 in 2019. Through ' + yrLabel + ', <span class="c-eng">England</span> (' + fmt(tl.cumC[0]) + '), <span class="c-wal">Wales</span> (' + fmt(tl.cumC[1]) + '), and <span class="c-ni">Northern Ireland</span> (' + fmt(tl.cumC[2]) + ') totaled ' + fmt(tl.cum) + ' finds.';
+      } else if (yr <= 2021) {
+        html = '<span class="era-lead">Covid-19 Lockdown Dip (2020 to 2021):</span> Reported finds fell 17.8% from 1,303 in 2019 to 1,071 in 2020 and 1,072 in 2021. In ' + yrLabel + ', ' + tl.topArea + ' led with ' + fmt(tl.topN) + ' finds across ' + fmt(tl.n) + ' national cases.';
+      } else {
+        html = '<span class="era-lead">Record Rebound (2022 to 2025*):</span> Finds climbed 28.5% in 2022 (1,377) and reached a confirmed high of 1,537 in 2024 (1,779* in 2025). In ' + yrLabel + ', ' + tl.topArea + ' led the UK with ' + fmt(tl.topN) + ' reported finds.';
+      }
+      elTakeaway.innerHTML = html;
+    }
+
+    /* ================= RENDER BUBBLE OVERLAY ================= */
+    function drawOceanMaskPolygon(coords) {
+      ctx.beginPath();
+      for (var i = 0; i < coords.length; i++) {
+        var pt = lonLatToScreen(coords[i][0], coords[i][1]);
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function renderMap() {
+      if (!state.data) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var w = state.mapW;
+      var h = state.mapH;
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      // Apply canvas ocean mask when Tier 2 raster fallback is active (OpenFreeMap already masks natively in Layer 9)
+      if (!state.mlReady) {
+        ctx.save();
+        ctx.fillStyle = "#0B111A";
+        ctx.shadowColor = "#0B111A";
+        ctx.shadowBlur = 14;
+        drawOceanMaskPolygon(MASK_SOUTH_EAST);
+        drawOceanMaskPolygon(MASK_NORTH);
+        ctx.restore();
+      }
+
+      // Subtle context labels on excluded territories (Scotland & Ireland)
+      ctx.save();
+      ctx.font = "italic 10.5px Lato, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(18, 28, 44, 0.85)";
+      ctx.fillStyle = "#9FB3CE";
+      var scotPt = lonLatToScreen(-4.15, 56.85);
+      ctx.strokeText("SCOTLAND", scotPt.x, scotPt.y - 6);
+      ctx.fillText("SCOTLAND", scotPt.x, scotPt.y - 6);
+      ctx.strokeText("(not in dataset)", scotPt.x, scotPt.y + 6);
+      ctx.fillText("(not in dataset)", scotPt.x, scotPt.y + 6);
+
+      var irePt = lonLatToScreen(-7.95, 53.05);
+      ctx.strokeText("IRELAND", irePt.x, irePt.y - 6);
+      ctx.fillText("IRELAND", irePt.x, irePt.y - 6);
+      ctx.strokeText("(not in dataset)", irePt.x, irePt.y + 6);
+      ctx.fillText("(not in dataset)", irePt.x, irePt.y + 6);
+      ctx.restore();
+
+      // Gather visible bubbles sorted descending so small counties remain clickable on top
+      var visible = [];
+      var areas = state.data.areas;
+      for (var i = 0; i < areas.length; i++) {
+        var a = areas[i];
+        var val = getAreaValue(a, state.yearIdx, state.mode);
+        if (val <= 0) continue;
+        var pt = nxNyToScreen(a.nx, a.ny);
+        if (pt.x < -40 || pt.x > w + 40 || pt.y < -40 || pt.y > h + 40) continue;
+        visible.push({
+          area: a,
+          val: val,
+          delta: a.v[state.yearIdx],
+          x: pt.x,
+          y: pt.y,
+          r: calcScreenRadius(val)
+        });
+      }
+      visible.sort(function (p, q) { return q.val - p.val; });
+
+      for (var k = 0; k < visible.length; k++) {
+        var item = visible[k];
+        var st = COUNTRY_STYLES[item.area.c];
+        var isSelected = (state.selectedArea && state.selectedArea.a === item.area.a);
+        var isHovered = (state.hoveredArea && state.hoveredArea.a === item.area.a);
+
+        if (state.isPlaying && item.delta > 0) {
+          ctx.beginPath();
+          ctx.arc(item.x, item.y, item.r + 3.6, 0, Math.PI * 2);
+          ctx.strokeStyle = st.stroke;
+          ctx.globalAlpha = 0.50;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
+        if (isSelected) {
+          ctx.beginPath();
+          ctx.arc(item.x, item.y, item.r + 5.0, 0, Math.PI * 2);
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.globalAlpha = 0.65;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.beginPath();
+        ctx.arc(item.x, item.y, item.r + 0.9, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(11, 17, 26, 0.80)";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        var grad = ctx.createRadialGradient(
+          item.x - item.r * 0.25, item.y - item.r * 0.25, item.r * 0.08,
+          item.x, item.y, item.r
+        );
+        grad.addColorStop(0, st.stroke);
+        grad.addColorStop(0.55, st.fillRgba);
+        grad.addColorStop(1, st.fillRgba);
+
+        ctx.beginPath();
+        ctx.arc(item.x, item.y, item.r, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.lineWidth = (isSelected || isHovered) ? 2.2 : 1.1;
+        ctx.strokeStyle = (isSelected || isHovered) ? "#FFFFFF" : st.stroke;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    /* ================= DYNAMIC PROPORTIONAL CIRCLE LEGEND & EXACT SCALE BAR ================= */
+    function renderSizeLegend() {
+      if (!state.data) return;
+      var isCum = (state.mode === "cumulative");
+      elLegendTitle.textContent = isCum ? "BUBBLE AREA = CUMULATIVE" : "BUBBLE AREA = ANNUAL";
+      var stops = isCum
+        ? [{ v: 2268, lbl: "2,268 (Norfolk)" }, { v: 1000, lbl: "1,000" }, { v: 250, lbl: "250" }, { v: 25, lbl: "25" }]
+        : [{ v: 173,  lbl: "173 (2025* peak)" }, { v: 100, lbl: "100" }, { v: 30, lbl: "30" }, { v: 5, lbl: "5" }];
+
+      var maxR = calcScreenRadius(stops[0].v);
+      var svgH = Math.max(66, Math.ceil(maxR * 2 + 16));
+      var svgW = 152;
+      elLegendSvg.setAttribute("width", String(svgW));
+      elLegendSvg.setAttribute("height", String(svgH));
+      elLegendSvg.setAttribute("viewBox", "0 0 " + svgW + " " + svgH);
+
+      var cx = Math.max(24, maxR + 5);
+      var baseY = svgH - 5;
+      var parts = [];
+      for (var i = 0; i < stops.length; i++) {
+        var r = calcScreenRadius(stops[i].v);
+        var cy = baseY - r;
+        var topY = baseY - 2 * r;
+        var labelY = topY + (i === stops.length - 1 ? 2 : 0);
+        parts.push('<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + r.toFixed(1) + '" fill="rgba(227,169,71,0.16)" stroke="#F8CF7B" stroke-width="1"/>');
+        parts.push('<line x1="' + cx.toFixed(1) + '" y1="' + topY.toFixed(1) + '" x2="' + (cx + maxR + 10).toFixed(1) + '" y2="' + labelY.toFixed(1) + '" stroke="rgba(152,166,186,0.55)" stroke-width="0.8" stroke-dasharray="2,2"/>');
+        parts.push('<text x="' + (cx + maxR + 14).toFixed(1) + '" y="' + (labelY + 3.5).toFixed(1) + '" fill="#CBD5E1" font-family="Lato, sans-serif" font-size="10.5" font-weight="700">' + stops[i].lbl + '</text>');
+      }
+      elLegendSvg.innerHTML = parts.join("");
+    }
+
+    function updateScaleBar() {
+      var centerLat = nyToLat(state.centerNy);
+      var mPerPx = 156543.03392 * Math.cos(centerLat * Math.PI / 180) / Math.pow(2, state.z);
+      var pxPerKm = 1000 / mPerPx;
+      var pxPerMi = 1609.344 / mPerPx;
+      var niceKm = [250, 200, 150, 100, 80, 50, 40, 25];
+      var niceMi = [150, 120, 100, 60, 50, 30, 25];
+      var chosenKm = 150, chosenMi = 100;
+      for (var i = 0; i < niceKm.length; i++) {
+        var px = niceKm[i] * pxPerKm;
+        if (px <= 84 && px >= 36) { chosenKm = niceKm[i]; break; }
+      }
+      for (var j = 0; j < niceMi.length; j++) {
+        var pxm = niceMi[j] * pxPerMi;
+        if (pxm <= 84 && pxm >= 36) { chosenMi = niceMi[j]; break; }
+      }
+      document.getElementById("scaleMiLabel").textContent = chosenMi + " mi";
+      document.getElementById("scaleKmLabel").textContent = chosenKm + " km";
+      document.getElementById("scaleMiLine").style.width = Math.max(30, Math.round(chosenMi * pxPerMi)) + "px";
+      document.getElementById("scaleKmLine").style.width = Math.max(30, Math.round(chosenKm * pxPerKm)) + "px";
+    }
+
+    /* ================= HIT TESTING, SPOTLIGHT SYNC & TOUCH-DISMISSIBLE POP-UP ================= */
+    function syncSpotlightButtons() {
+      var selName = state.selectedArea ? state.selectedArea.a : "";
+      spotBtns.forEach(function (btn) {
+        btn.setAttribute("aria-pressed", btn.getAttribute("data-area") === selName ? "true" : "false");
+      });
+    }
+
+    function hitTestArea(clientX, clientY) {
+      if (!state.data) return null;
+      var rect = canvas.getBoundingClientRect();
+      var x = clientX - rect.left;
+      var y = clientY - rect.top;
+      var isCoarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      var pad = isCoarse ? 11 : 4;
+
+      var candidates = [];
+      var areas = state.data.areas;
+      for (var i = 0; i < areas.length; i++) {
+        var a = areas[i];
+        var val = getAreaValue(a, state.yearIdx, state.mode);
+        if (val <= 0) continue;
+        var pt = nxNyToScreen(a.nx, a.ny);
+        var r = calcScreenRadius(val);
+        var dx = x - pt.x;
+        var dy = y - pt.y;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist <= r + pad) {
+          candidates.push({ area: a, val: val, dist: dist });
+        }
+      }
+      if (!candidates.length) return null;
+      candidates.sort(function (p, q) {
+        if (p.val !== q.val) return p.val - q.val;
+        return p.dist - q.dist;
+      });
+      return candidates[0].area;
+    }
+
+    function openPopup(area, clientX, clientY) {
+      state.selectedArea = area;
+      hideHoverPill();
+      syncSpotlightButtons();
+      renderMap();
+
+      var d = state.data;
+      var tl = d.timeline[state.yearIdx];
+      var yr = tl.y;
+      var yrLbl = (yr === d.meta.provisionalYear) ? (yr + "*") : String(yr);
+      var st = COUNTRY_STYLES[area.c];
+      var cumVal = area.cum[state.yearIdx];
+      var annVal = area.v[state.yearIdx];
+      var modeVal = state.mode === "cumulative" ? cumVal : annVal;
+      var countryDenom = state.mode === "cumulative" ? tl.cumC[area.c] : tl.c[area.c];
+      var sharePct = countryDenom > 0 ? ((modeVal / countryDenom) * 100).toFixed(1) : "0.0";
+
+      var elC = document.getElementById("popupCountry");
+      elC.textContent = st.name;
+      elC.style.color = st.text;
+      document.getElementById("popupAreaTitle").textContent = area.a;
+
+      if (state.mode === "cumulative") {
+        document.getElementById("popupNarrative").textContent =
+          area.a + " recorded " + fmt(cumVal) + " cumulative finds from 1998 through " + yrLbl +
+          " (" + sharePct + "% of " + st.name + "'s " + fmt(countryDenom) + " finds), including " +
+          fmt(annVal) + " in " + yrLbl + ".";
+        document.getElementById("popupStat1Label").textContent = "Through " + yrLbl;
+        document.getElementById("popupStat1Val").textContent = fmt(cumVal);
+      } else {
+        document.getElementById("popupNarrative").textContent =
+          area.a + " logged " + fmt(annVal) + " reported finds in " + yrLbl +
+          " (" + sharePct + "% of " + st.name + "'s annual total), bringing its 1998 to 2025* total to " +
+          fmt(area.tot) + ".";
+        document.getElementById("popupStat1Label").textContent = "In " + yrLbl;
+        document.getElementById("popupStat1Val").textContent = fmt(annVal);
+      }
+
+      var peakLbl = area.peakY === d.meta.provisionalYear ? (area.peakY + "*") : String(area.peakY);
+      document.getElementById("popupStat2Val").textContent = fmt(area.peakN) + " (" + peakLbl + ")";
+      document.getElementById("popupStat3Val").textContent = (area.slope === null)
+        ? "Pre-2008 only"
+        : ((area.slope > 0 ? "+" : "") + area.slope.toFixed(2) + "/yr");
+
+      renderPopupSparkline(area, st.fill);
+
+      elPopup.classList.add("visible");
+      positionFloatingCard(elPopup, clientX, clientY);
+    }
+
+    function renderPopupSparkline(area, color) {
+      var svg = document.getElementById("popupSparkSvg");
+      var years = state.data.meta.years;
+      var maxV = Math.max(1, area.peakN);
+      var barW = 290 / 28;
+      var parts = [];
+      for (var i = 0; i < years.length; i++) {
+        var y = years[i];
+        var slot = y - 1998;
+        var v = area.v[i];
+        var bh = Math.max(v > 0 ? 2 : 0, (v / maxV) * 40);
+        var x = slot * barW + 1;
+        var isCur = (i === state.yearIdx);
+        var fill = isCur ? "#FFFFFF" : (i <= state.yearIdx ? color : "rgba(148,163,184,0.28)");
+        parts.push('<rect x="' + x.toFixed(1) + '" y="' + (44 - bh).toFixed(1) + '" width="' + (barW - 2.2).toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="1" fill="' + fill + '"/>');
+      }
+      var gx = (2009 - 1998) * barW;
+      parts.push('<rect x="' + gx.toFixed(1) + '" y="4" width="' + (barW * 3).toFixed(1) + '" height="40" fill="rgba(148,163,184,0.08)"/>');
+      svg.innerHTML = parts.join("");
+    }
+
+    function positionFloatingCard(el, clientX, clientY) {
+      var rect = el.getBoundingClientRect();
+      var vw = window.innerWidth;
+      var vh = window.innerHeight;
+      var margin = 10;
+      var left = clientX + 16;
+      var top = clientY - rect.height * 0.45;
+      if (left + rect.width > vw - margin) left = clientX - rect.width - 16;
+      left = Math.max(margin, Math.min(vw - rect.width - margin, left));
+      top = Math.max(margin, Math.min(vh - rect.height - margin, top));
+      el.style.left = Math.round(left) + "px";
+      el.style.top = Math.round(top) + "px";
+    }
+
+    function closePopup() {
+      if (!state.selectedArea) return;
+      state.selectedArea = null;
+      elPopup.classList.remove("visible");
+      syncSpotlightButtons();
+      renderMap();
+    }
+
+    function showHoverPill(area, clientX, clientY) {
+      var yr = state.data.meta.years[state.yearIdx];
+      var yrLbl = yr === state.data.meta.provisionalYear ? (yr + "*") : String(yr);
+      var val = getAreaValue(area, state.yearIdx, state.mode);
+      var st = COUNTRY_STYLES[area.c];
+      elHoverPill.innerHTML =
+        '<strong style="color:' + st.text + '">' + area.a + '</strong> (' + st.name + ')<br>' +
+        (state.mode === "cumulative" ? ("1998\u2013" + yrLbl + ": ") : (yrLbl + ": ")) +
+        '<strong>' + fmt(val) + '</strong> finds &middot; Click for profile';
+      elHoverPill.classList.add("visible");
+      positionFloatingCard(elHoverPill, clientX, clientY);
+    }
+
+    function hideHoverPill() {
+      elHoverPill.classList.remove("visible");
+    }
+
+    /* ================= DYNAMIC 1:1 TIMELINE BAR CHART + SYNCHRONIZED SCRUBBER ================= */
+    function renderTimeline() {
+      if (!state.data) return;
+      var w = Math.max(280, Math.round(elTimelineWrap.clientWidth));
+      var h = Math.max(158, Math.min(250, Math.round(elTimelineWrap.clientHeight || 196)));
+      elTimelineSvg.setAttribute("width", String(w));
+      elTimelineSvg.setAttribute("height", String(h));
+      elTimelineSvg.setAttribute("viewBox", "0 0 " + w + " " + h);
+
+      var padL = w < 440 ? 34 : 42;
+      var padR = w < 440 ? 12 : 18;
+      var padT = 24;
+      var scrubY = h - 22;
+      var barBottom = scrubY - 30;
+      var barH = Math.max(54, barBottom - padT);
+      var plotW = w - padL - padR;
+
+      var yMax = 2050;
+      var slotCount = 28;
+      var slotW = plotW / slotCount;
+      var barW = Math.max(3.5, slotW * 0.68);
+      var activeYr = state.data.meta.years[state.yearIdx];
+
+      function yearToX(yr) {
+        return padL + ((yr - 1998) + 0.5) * slotW;
+      }
+
+      var parts = [];
+      parts.push(
+        '<defs>' +
+          '<pattern id="provHatch" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">' +
+            '<rect width="6" height="6" fill="#E3A947" fill-opacity="0.34"/>' +
+            '<line x1="0" y1="0" x2="0" y2="6" stroke="#F8CF7B" stroke-width="2.2"/>' +
+          '</pattern>' +
+        '</defs>'
+      );
+
+      var yTicks = h >= 195 ? [0, 500, 1000, 1500, 2000] : [0, 1000, 2000];
+      for (var t = 0; t < yTicks.length; t++) {
+        var yv = yTicks[t];
+        var yy = barBottom - (yv / yMax) * barH;
+        parts.push('<line x1="' + padL + '" y1="' + yy.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yy.toFixed(1) + '" stroke="' + (yv === 0 ? "rgba(148,163,184,0.34)" : "rgba(148,163,184,0.10)") + '" stroke-width="1"/>');
+        parts.push('<text x="' + (padL - 7) + '" y="' + (yy + 3.5).toFixed(1) + '" text-anchor="end" fill="#98A6BA" font-family="Lato, sans-serif" font-size="10.5">' + fmt(yv) + '</text>');
+      }
+
+      var gapCenterX = yearToX(2010);
+      var gapLeftX = padL + 11 * slotW;
+      parts.push('<rect x="' + gapLeftX.toFixed(1) + '" y="' + padT + '" width="' + (slotW * 3).toFixed(1) + '" height="' + barH + '" fill="rgba(148,163,184,0.045)"/>');
+      parts.push('<text x="' + gapCenterX.toFixed(1) + '" y="' + (padT + barH * 0.45).toFixed(1) + '" text-anchor="middle" fill="#98A6BA" font-family="Lato, sans-serif" font-size="10" font-weight="700">2009&ndash;11</text>');
+      parts.push('<text x="' + gapCenterX.toFixed(1) + '" y="' + (padT + barH * 0.45 + 12).toFixed(1) + '" text-anchor="middle" fill="#98A6BA" font-family="Lato, sans-serif" font-size="9.5">No data</text>');
+
+      var covLeftX = padL + 22 * slotW;
+      var covTopY = barBottom - (1420 / yMax) * barH;
+      parts.push('<rect x="' + covLeftX.toFixed(1) + '" y="' + covTopY.toFixed(1) + '" width="' + (slotW * 2).toFixed(1) + '" height="' + (barBottom - covTopY).toFixed(1) + '" fill="rgba(92,214,210,0.09)"/>');
+      var covCenterX = yearToX(2020.5);
+      parts.push('<text x="' + covCenterX.toFixed(1) + '" y="' + (padT - 9).toFixed(1) + '" text-anchor="middle" fill="#5CD6D2" font-family="Lato, sans-serif" font-size="10.5" font-weight="700">Covid-19 dip (-17.8%)</text>');
+
+      var tl = state.data.timeline;
+      var milestones = { 1998: "201", 2003: "427", 2008: "806", 2019: "1,303", 2024: "1,537", 2025: "1,779*" };
+      for (var i = 0; i < tl.length; i++) {
+        var row = tl[i];
+        var cx = yearToX(row.y);
+        var bh = (row.n / yMax) * barH;
+        var by = barBottom - bh;
+        var isProv = (row.y === state.data.meta.provisionalYear);
+        var isCurrent = (i === state.yearIdx);
+        var isElapsed = (i <= state.yearIdx);
+
+        var fill;
+        var stroke = "none";
+        var sw = 0;
+        if (state.mode === "annual") {
+          if (isCurrent) {
+            fill = isProv ? "url(#provHatch)" : "#F8CF7B";
+            stroke = "#FFFFFF";
+            sw = 1.4;
+          } else {
+            fill = isProv ? "url(#provHatch)" : "rgba(227, 169, 71, 0.34)";
+            stroke = isProv ? "rgba(248, 207, 123, 0.55)" : "none";
+            sw = isProv ? 1 : 0;
+          }
+        } else {
+          if (isElapsed) {
+            fill = isProv ? "url(#provHatch)" : "#E3A947";
+            stroke = isProv ? "#F8CF7B" : (isCurrent ? "#FFFFFF" : "none");
+            sw = (isProv || isCurrent) ? 1.2 : 0;
+          } else {
+            fill = "#243146";
+            stroke = isProv ? "#4E627F" : "none";
+            sw = isProv ? 1 : 0;
+          }
+        }
+
+        parts.push('<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="1.5" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"/>');
+
+        if (milestones[row.y] && !(w < 490 && (row.y === 2024 || row.y === 2003))) {
+          var lblCol = row.y === 2025 ? "#F2BE5C" : (row.y >= 2019 ? "#F4F6FA" : "#CBD5E1");
+          parts.push('<text x="' + cx.toFixed(1) + '" y="' + (by - 4).toFixed(1) + '" text-anchor="middle" fill="' + lblCol + '" font-family="Lato, sans-serif" font-size="10" font-weight="700">' + milestones[row.y] + '</text>');
+        }
+      }
+
+      var xTicks = w < 460
+        ? [1998, 2004, 2008, 2012, 2018, 2025]
+        : [1998, 2002, 2006, 2008, 2012, 2016, 2020, 2025];
+      for (var k = 0; k < xTicks.length; k++) {
+        var xy = xTicks[k];
+        var xx = yearToX(xy);
+        var xTxt = xy === 2025 ? "2025*" : String(xy);
+        parts.push('<line x1="' + xx.toFixed(1) + '" y1="' + barBottom + '" x2="' + xx.toFixed(1) + '" y2="' + (barBottom + 3) + '" stroke="rgba(148,163,184,0.45)" stroke-width="1"/>');
+        parts.push('<text x="' + xx.toFixed(1) + '" y="' + (barBottom + 14).toFixed(1) + '" text-anchor="middle" fill="' + (xy === activeYr ? "#F2BE5C" : "#CBD5E1") + '" font-family="Lato, sans-serif" font-size="10.5" font-weight="' + (xy === activeYr ? "700" : "400") + '">' + xTxt + '</text>');
+      }
+
+      var x1998 = yearToX(1998);
+      var x2008 = yearToX(2008);
+      var x2012 = yearToX(2012);
+      var x2025 = yearToX(2025);
+      var activeX = yearToX(activeYr);
+
+      parts.push('<text x="' + (padL - 7) + '" y="' + (scrubY + 3.5) + '" text-anchor="end" fill="#98A6BA" font-family="Lato, sans-serif" font-size="10" font-weight="700">YEAR</text>');
+      parts.push('<line x1="' + x1998.toFixed(1) + '" y1="' + scrubY + '" x2="' + x2008.toFixed(1) + '" y2="' + scrubY + '" stroke="#28364C" stroke-width="5.5" stroke-linecap="round"/>');
+      parts.push('<line x1="' + (x2008 + 5).toFixed(1) + '" y1="' + scrubY + '" x2="' + (x2012 - 5).toFixed(1) + '" y2="' + scrubY + '" stroke="#475873" stroke-width="2" stroke-dasharray="3,4"/>');
+      parts.push('<line x1="' + x2012.toFixed(1) + '" y1="' + scrubY + '" x2="' + x2025.toFixed(1) + '" y2="' + scrubY + '" stroke="#28364C" stroke-width="5.5" stroke-linecap="round"/>');
+
+      if (state.mode === "cumulative") {
+        if (activeYr <= 2008) {
+          parts.push('<line x1="' + x1998.toFixed(1) + '" y1="' + scrubY + '" x2="' + activeX.toFixed(1) + '" y2="' + scrubY + '" stroke="#E3A947" stroke-width="5.5" stroke-linecap="round"/>');
+        } else {
+          parts.push('<line x1="' + x1998.toFixed(1) + '" y1="' + scrubY + '" x2="' + x2008.toFixed(1) + '" y2="' + scrubY + '" stroke="#E3A947" stroke-width="5.5" stroke-linecap="round"/>');
+          parts.push('<line x1="' + x2012.toFixed(1) + '" y1="' + scrubY + '" x2="' + activeX.toFixed(1) + '" y2="' + scrubY + '" stroke="#E3A947" stroke-width="5.5" stroke-linecap="round"/>');
+        }
+      }
+
+      if (state.hoverYear !== null && state.hoverYear !== activeYr) {
+        var hx = yearToX(state.hoverYear);
+        parts.push('<line x1="' + hx.toFixed(1) + '" y1="' + padT + '" x2="' + hx.toFixed(1) + '" y2="' + (scrubY - 8) + '" stroke="rgba(248,207,123,0.35)" stroke-width="1" stroke-dasharray="3,3"/>');
+      }
+
+      parts.push('<circle cx="' + activeX.toFixed(1) + '" cy="' + scrubY + '" r="7.5" fill="#0B111A" stroke="#F8CF7B" stroke-width="2.4"/>');
+      parts.push('<circle cx="' + activeX.toFixed(1) + '" cy="' + scrubY + '" r="2.8" fill="#F8CF7B"/>');
+
+      var lblX = Math.max(padL + 16, Math.min(w - padR - 14, activeX));
+      var activeYrTxt = activeYr === state.data.meta.provisionalYear ? (activeYr + "*") : String(activeYr);
+      parts.push('<text x="' + lblX.toFixed(1) + '" y="' + (scrubY + 18) + '" text-anchor="middle" fill="#F2BE5C" font-family="Lato, sans-serif" font-size="10.5" font-weight="900">' + activeYrTxt + '</text>');
+
+      elTimelineSvg.innerHTML = parts.join("");
+      elTimelineSvg.setAttribute("aria-valuenow", String(activeYr));
+      elTimelineSvg.setAttribute("aria-valuetext", activeYrTxt + ", " + fmt(tl[state.yearIdx].n) + " national finds");
+    }
+
+    function clientXToYearIdx(clientX) {
+      var rect = elTimelineSvg.getBoundingClientRect();
+      var w = rect.width;
+      var padL = w < 440 ? 34 : 42;
+      var padR = w < 440 ? 12 : 18;
+      var plotW = Math.max(1, w - padL - padR);
+      var ratio = (clientX - rect.left - padL) / plotW;
+      var calYear = 1998 + Math.round(ratio * 28 - 0.5);
+      calYear = Math.max(1998, Math.min(2025, calYear));
+
+      var years = state.data.meta.years;
+      var bestIdx = 0;
+      var bestDist = 999;
+      for (var i = 0; i < years.length; i++) {
+        var dist = Math.abs(years[i] - calYear);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    }
+
+    /* ================= STATE SYNCHRONIZATION ================= */
+    function setYearIdx(idx) {
+      if (!state.data) return;
+      state.yearIdx = Math.max(0, Math.min(state.data.meta.years.length - 1, idx));
+      updateHeaderAndCopy();
+      renderMap();
+      renderTimeline();
+      if (state.selectedArea) {
+        var r = elPopup.getBoundingClientRect();
+        openPopup(state.selectedArea, r.left, r.top + r.height * 0.45);
+      }
+    }
+
+    function setMode(mode) {
+      if (state.mode === mode) return;
+      state.mode = mode;
+      btnCum.setAttribute("aria-pressed", mode === "cumulative" ? "true" : "false");
+      btnAnn.setAttribute("aria-pressed", mode === "annual" ? "true" : "false");
+      closePopup();
+      updateHeaderAndCopy();
+      renderMap();
+      renderSizeLegend();
+      renderTimeline();
+    }
+
+    function stopPlayback() {
+      if (state.playTimer) {
+        clearInterval(state.playTimer);
+        state.playTimer = null;
+      }
+      state.isPlaying = false;
+      btnPlay.setAttribute("aria-pressed", "false");
+      elPlayLabel.textContent = "Play";
+      elPlayIcon.innerHTML = '<polygon points="1,1 10,6 1,11" fill="currentColor"></polygon>';
+      updateHeaderAndCopy();
+      renderMap();
+    }
+
+    function startPlayback() {
+      if (!state.data) return;
+      closePopup();
+      if (state.yearIdx >= state.data.meta.years.length - 1) state.yearIdx = 0;
+      state.isPlaying = true;
+      btnPlay.setAttribute("aria-pressed", "true");
+      elPlayLabel.textContent = "Pause";
+      elPlayIcon.innerHTML = '<rect x="1" y="1" width="3.2" height="10" rx="0.8" fill="currentColor"></rect><rect x="6.8" y="1" width="3.2" height="10" rx="0.8" fill="currentColor"></rect>';
+      setYearIdx(state.yearIdx);
+
+      var intervalMs = Math.round(520 / state.speed);
+      state.playTimer = setInterval(function () {
+        if (state.yearIdx >= state.data.meta.years.length - 1) stopPlayback();
+        else setYearIdx(state.yearIdx + 1);
+      }, intervalMs);
+    }
+
+    /* ================= EVENT LISTENERS (NO MAP PANNING) ================= */
+    function bindEvents() {
+      btnCum.addEventListener("click", function () { setMode("cumulative"); });
+      btnAnn.addEventListener("click", function () { setMode("annual"); });
+
+      btnPlay.addEventListener("click", function () {
+        if (state.isPlaying) stopPlayback();
+        else startPlayback();
+      });
+
+      speedBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.speed = Number(btn.getAttribute("data-speed")) || 1;
+          speedBtns.forEach(function (b) { b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+          if (state.isPlaying) {
+            clearInterval(state.playTimer);
+            var intervalMs = Math.round(520 / state.speed);
+            state.playTimer = setInterval(function () {
+              if (state.yearIdx >= state.data.meta.years.length - 1) stopPlayback();
+              else setYearIdx(state.yearIdx + 1);
+            }, intervalMs);
+          }
+        });
+      });
+
+      btnResetTl.addEventListener("click", function () {
+        stopPlayback();
+        closePopup();
+        setYearIdx(state.data.meta.years.length - 1);
+      });
+
+      // Interactive Regional Spotlight buttons -> highlight bubble on map & open sparkline card
+      spotBtns.forEach(function (btn) {
+        btn.addEventListener("click", function (evt) {
+          evt.stopPropagation();
+          if (!state.data) return;
+          var name = btn.getAttribute("data-area");
+          var area = state.areaByName.get(name);
+          if (!area) return;
+          if (state.selectedArea && state.selectedArea.a === area.a) {
+            closePopup();
+            return;
+          }
+          var rect = canvas.getBoundingClientRect();
+          var pt = nxNyToScreen(area.nx, area.ny);
+          openPopup(area, rect.left + pt.x, rect.top + pt.y);
+        });
+      });
+
+      canvas.addEventListener("pointermove", function (evt) {
+        if (!state.data || evt.pointerType !== "mouse") return;
+        var hit = hitTestArea(evt.clientX, evt.clientY);
+        if (hit !== state.hoveredArea) {
+          state.hoveredArea = hit;
+          canvas.style.cursor = hit ? "pointer" : "default";
+          renderMap();
+        }
+        if (hit) showHoverPill(hit, evt.clientX, evt.clientY);
+        else hideHoverPill();
+      });
+
+      canvas.addEventListener("pointerleave", function () {
+        if (state.hoveredArea) {
+          state.hoveredArea = null;
+          canvas.style.cursor = "default";
+          renderMap();
+        }
+        hideHoverPill();
+      });
+
+      canvas.addEventListener("click", function (evt) {
+        if (!state.data) return;
+        var hit = hitTestArea(evt.clientX, evt.clientY);
+        if (hit) {
+          evt.stopPropagation();
+          openPopup(hit, evt.clientX, evt.clientY);
+        } else {
+          closePopup();
+        }
+      });
+
+      elPopupClose.addEventListener("click", function (evt) {
+        evt.stopPropagation();
+        closePopup();
+      });
+      elPopup.addEventListener("pointerdown", function (evt) { evt.stopPropagation(); });
+      document.addEventListener("pointerdown", function (evt) {
+        if (!state.selectedArea) return;
+        var inSpot = evt.target && evt.target.closest && evt.target.closest(".spotlight-btn");
+        if (!elPopup.contains(evt.target) && evt.target !== canvas && !inSpot) closePopup();
+      });
+      window.addEventListener("scroll", function () {
+        if (state.selectedArea && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
+          closePopup();
+        }
+      }, { passive: true });
+      document.addEventListener("keydown", function (evt) {
+        if (evt.key === "Escape") closePopup();
+      });
+
+      // Timeline SVG Scrubber
+      elTimelineSvg.addEventListener("pointerdown", function (evt) {
+        if (!state.data) return;
+        stopPlayback();
+        state.scrubDragging = true;
+        if (elTimelineSvg.setPointerCapture) {
+          try { elTimelineSvg.setPointerCapture(evt.pointerId); } catch (e) {}
+        }
+        setYearIdx(clientXToYearIdx(evt.clientX));
+      });
+
+      elTimelineSvg.addEventListener("pointermove", function (evt) {
+        if (!state.data) return;
+        if (state.scrubDragging) {
+          setYearIdx(clientXToYearIdx(evt.clientX));
+        } else if (evt.pointerType === "mouse") {
+          var idx = clientXToYearIdx(evt.clientX);
+          var yr = state.data.meta.years[idx];
+          if (state.hoverYear !== yr) {
+            state.hoverYear = yr;
+            renderTimeline();
+          }
+        }
+      });
+
+      elTimelineSvg.addEventListener("pointerup", function () { state.scrubDragging = false; });
+      elTimelineSvg.addEventListener("pointercancel", function () { state.scrubDragging = false; });
+      elTimelineSvg.addEventListener("pointerleave", function () {
+        state.scrubDragging = false;
+        if (state.hoverYear !== null) {
+          state.hoverYear = null;
+          renderTimeline();
+        }
+      });
+
+      elTimelineSvg.addEventListener("keydown", function (evt) {
+        if (!state.data) return;
+        var step = evt.shiftKey ? 5 : 1;
+        if (evt.key === "ArrowLeft") {
+          evt.preventDefault(); stopPlayback(); setYearIdx(state.yearIdx - step);
+        } else if (evt.key === "ArrowRight") {
+          evt.preventDefault(); stopPlayback(); setYearIdx(state.yearIdx + step);
+        } else if (evt.key === "Home") {
+          evt.preventDefault(); stopPlayback(); setYearIdx(0);
+        } else if (evt.key === "End") {
+          evt.preventDefault(); stopPlayback(); setYearIdx(state.data.meta.years.length - 1);
+        } else if (evt.key === " " || evt.key === "Enter") {
+          evt.preventDefault();
+          if (state.isPlaying) stopPlayback(); else startPlayback();
+        }
+      });
+    }
+
+    /* ================= 1:1 RESIZE OBSERVER ================= */
+    function handleResize() {
+      var rect = elMapStage.getBoundingClientRect();
+      var w = Math.max(260, Math.round(rect.width));
+      var h = Math.max(240, Math.round(rect.height));
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      state.mapW = w;
+      state.mapH = h;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = w + "px";
+      canvas.style.height = h + "px";
+
+      computeBritishIslesView();
+      if (state.mlMap && state.mlReady) {
+        state.mlMap.resize();
+      }
+      syncBasemap();
+      renderSizeLegend();
+      updateScaleBar();
+      renderMap();
+      renderTimeline();
+      closePopup();
+    }
+
+    function initApp(raw) {
+      state.data = prepareData(raw);
+      state.yearIdx = state.data.meta.years.length - 1;
+      bindEvents();
+      handleResize();
+      updateHeaderAndCopy();
+      initBasemap();
+
+      if (typeof ResizeObserver !== "undefined") {
+        var ro = new ResizeObserver(function () { handleResize(); });
+        ro.observe(elMapStage);
+        ro.observe(elTimelineWrap);
+      } else {
+        window.addEventListener("resize", handleResize);
+      }
+    }
+
+    loadData();
+  })();
+  </script>
+</body>
+</html>
