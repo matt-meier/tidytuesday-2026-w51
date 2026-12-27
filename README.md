@@ -1,5 +1,5 @@
 <!-- LIVE_PAGES_URL_START -->
-**Live Data App:** Pending first GitHub Actions run.
+**Live Data App:** [https://matt-meier.github.io/tidytuesday-2026-w51/](https://matt-meier.github.io/tidytuesday-2026-w51/)
 <!-- LIVE_PAGES_URL_END -->
 
 # Buried Heritage: Reported Treasure Finds (1998 to 2025)
